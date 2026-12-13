@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ロボットピンポン3D</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ピンポン3D">
+<meta name="theme-color" content="#0d1530">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1530;--ink:#f4f6ff;--acc:#ff8a1f;--red:#e8364a;--panel:rgba(10,18,44,.86)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px 0;pointer-events:none}
+.sc{display:flex;align-items:center;gap:8px;background:var(--panel);padding:6px 14px;border-radius:14px;font-weight:800}
+.sc span{font-size:13px;opacity:.8}.sc b{font-size:30px;line-height:1;min-width:1.2em;text-align:center}
+#sy{color:#ff7a8a}#sc{color:#8fb6ff}
+#srv{font-size:13px;background:var(--panel);padding:4px 10px;border-radius:10px;white-space:nowrap}
+#quit{position:fixed;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);background:var(--panel);border-radius:12px;padding:0 14px;height:44px;font-size:14px}
+#msg{position:fixed;left:0;right:0;top:28%;text-align:center;font-weight:800;font-size:clamp(30px,9vw,52px);line-height:1.05;text-shadow:0 3px 0 rgba(0,0,0,.45);pointer-events:none;opacity:0;transform:scale(.8);transition:opacity .2s,transform .2s}
+#msg.on{opacity:1;transform:none}
+@media (orientation:landscape){#msg{top:calc(env(safe-area-inset-top) + 58px);font-size:24px;text-shadow:0 2px 0 rgba(0,0,0,.45)}}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 70px);text-align:center;font-size:15px;pointer-events:none}
+#hint span{background:var(--panel);padding:6px 14px;border-radius:12px}
+</style>
+<div id="stage"></div>
+<header id="hud" hidden><div class="sc"><span>あなた</span><b id="sy">0</b></div><div id="srv">サーブ</div><div class="sc"><b id="sc">0</b><span>CPU</span></div></header>
+<div id="msg"></div>
+<div id="hint" hidden><span id="hintT"></span></div>
+<button id="quit" hidden>メニュー</button>
+
+<style>
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(180deg,rgba(13,21,48,.35),rgba(13,21,48,.92) 70%);overflow:auto;touch-action:auto}
+.card{width:min(440px,100%);text-align:center}
+.ov h1{margin:0;font-size:clamp(30px,9vw,60px);font-weight:800;line-height:1.05;color:#fff;text-shadow:0 4px 0 var(--red)}
+.ov h1 i{font-style:normal;color:var(--acc)}
+.sub{margin:8px 0 22px;opacity:.85}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.seg button{height:48px;border-radius:14px;background:rgba(255,255,255,.1);font-weight:800}
+.seg button[aria-pressed=true]{background:#fff;color:var(--bg)}
+.go{width:100%;height:58px;border-radius:18px;background:var(--acc);color:#2a1200;font-weight:800;font-size:22px;box-shadow:0 5px 0 #b55400}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #b55400}
+.how{margin:22px 0 0;padding:14px 16px;background:var(--panel);border-radius:16px;text-align:start;list-style:none;font-size:15px}
+.how li{display:flex;gap:10px;padding:5px 0}.how b{flex:none;width:24px;height:24px;border-radius:50%;background:var(--red);display:grid;place-items:center;font-size:13px}
+.big{font-size:56px;font-weight:800;margin:6px 0 20px}
+.ghost{margin-top:12px;width:100%;height:48px;border-radius:14px;background:rgba(255,255,255,.12);font-weight:800}
+.ov h1{white-space:nowrap}
+@media (orientation:landscape) and (max-height:600px){
+#menu .card{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;align-items:center}
+#menu .card>*{grid-column:1}
+#menu .how{grid-column:2;grid-row:1/span 4;margin:0;font-size:14px}
+.ov h1{font-size:clamp(24px,4.4vw,44px)}
+.sub{margin:6px 0 14px}
+#over .big{margin:2px 0 12px;font-size:44px}
+}
+</style>
+<section id="menu" class="ov"><div class="card">
+<h1>ロボットピンポン<i>3D</i></h1>
+<p class="sub">CPUと11点マッチで勝負！</p>
+<div class="seg" role="group" aria-label="難易度">
+<button data-d="easy">やさしい</button><button data-d="normal" aria-pressed="true">ふつう</button><button data-d="hard">つよい</button>
+</div>
+<button class="go" id="start">スタート</button>
+<ol class="how">
+<li><b>1</b><span>ロボットはボールの来る位置へ自動で動きます</span></li>
+<li><b>2</b><span>操作は画面タップのみ。タップするとロボットがラケットを振り始めます</span></li>
+<li><b>3</b><span>スイングのタイミングが合うほど速い球に。遅れると右、早いと左にそれます</span></li>
+<li><b>4</b><span>サーブもタップ。11点先取で、10対10からは2点差で勝ち。横持ちがおすすめです</span></li>
+</ol>
+</div></section>
+<section id="over" class="ov" hidden><div class="card">
+<h1 id="ovT">勝ち！</h1>
+<div class="big" id="ovS">11 - 7</div>
+<button class="go" id="again">もう一度</button>
+<button class="ghost" id="toMenu">難易度をかえる</button>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const V=THREE.Vector3;
+const W=1.525,L=2.74,HL=L/2,TOP=0.76,NET=0.1525,R=0.028,G=9.8;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
+const DIFF={
+ easy:{ts:1,spd:1.35,react:.24,reach:.17,hr:.19,err:.2,pos:.1,c:[.15,.28],t:[.38,.46],w:.45,z:[.5,1.0],spin:[450,650]},
+ normal:{ts:1,spd:2.36,react:.12,reach:.18,hr:.16,err:.11,pos:.06,c:[.08,.2],t:[.28,.36],w:.58,z:[.5,1.15],spin:[550,800]},
+ hard:{ts:1,spd:3.85,react:.05,reach:.2,hr:.14,err:.05,pos:.025,c:[.03,.13],t:[.22,.29],w:.66,z:[.7,1.22],spin:[650,950]}
+};
+
+/* ---------- scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+$('#stage').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0d1530);
+scene.fog=new THREE.Fog(0x0d1530,7,18);
+const cam=new THREE.PerspectiveCamera(50,1,.05,60);
+scene.add(new THREE.HemisphereLight(0xcfe0ff,0x2a1a2e,.8));
+const sun=new THREE.DirectionalLight(0xffffff,.75);sun.position.set(1.5,5,2.5);scene.add(sun);
+const lamp=new THREE.PointLight(0xfff0d0,.7,9);lamp.position.set(0,3.2,0);scene.add(lamp);
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
+const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);scene.add(o);return o};
+
+const floor=add(new THREE.PlaneGeometry(40,40),mat(0x141e40),0,0,0);floor.rotation.x=-Math.PI/2;
+const court=add(new THREE.PlaneGeometry(6,10),mat(0x9c3428,{roughness:.9}),0,.002,0);court.rotation.x=-Math.PI/2;
+[[0,-5,6,.01],[0,5,6,.01],[-3,0,.01,10],[3,0,.01,10]].forEach(([x,z,w,d])=>add(new THREE.BoxGeometry(w||.02,.7,d||.02),mat(0x1a3a8f),x,.35,z));
+// table
+add(new THREE.BoxGeometry(W,.03,L),mat(0x1d5fc4,{roughness:.45}),0,TOP-.015,0);
+const white=new THREE.MeshBasicMaterial({color:0xffffff});
+const line=(w,d,x,z)=>add(new THREE.BoxGeometry(w,.002,d),white,x,TOP+.001,z);
+line(.02,L,-W/2+.01,0);line(.02,L,W/2-.01,0);line(W,.02,0,-HL+.01);line(W,.02,0,HL-.01);line(.006,L,0,0);
+[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>add(new THREE.BoxGeometry(.05,TOP-.03,.05),mat(0x222a3a),a*(W/2-.12),(TOP-.03)/2,b*(HL-.25)));
+add(new THREE.BoxGeometry(W-.2,.04,.04),mat(0x222a3a),0,.25,0);
+// net
+const nc=document.createElement('canvas');nc.width=nc.height=32;const nx=nc.getContext('2d');
+nx.strokeStyle='rgba(235,240,255,.85)';nx.lineWidth=3;nx.strokeRect(0,0,32,32);
+const ntex=new THREE.CanvasTexture(nc);ntex.wrapS=ntex.wrapT=THREE.RepeatWrapping;ntex.repeat.set(48,5);
+add(new THREE.PlaneGeometry(W+.3,NET),new THREE.MeshBasicMaterial({map:ntex,transparent:true,side:THREE.DoubleSide,depthWrite:false}),0,TOP+NET/2,0);
+add(new THREE.BoxGeometry(W+.3,.015,.01),white,0,TOP+NET,0);
+[-1,1].forEach(s=>add(new THREE.BoxGeometry(.02,NET+.02,.03),mat(0x333a48),s*(W/2+.15),TOP+NET/2,0));
+// ball (striped so its spin shows) + shadow + landing marker + trail
+const bc=document.createElement('canvas');bc.width=64;bc.height=32;
+{const c=bc.getContext('2d');c.fillStyle='#ff8a1f';c.fillRect(0,0,64,32);c.fillStyle='#fff1dc';c.fillRect(0,13,64,6);c.fillStyle='#a84300';c.fillRect(6,3,12,6);c.fillRect(38,23,12,6)}
+const ballM=add(new THREE.SphereGeometry(R,20,14),mat(0xffffff,{map:new THREE.CanvasTexture(bc),emissive:0x7a3000,roughness:.4}),0,1,0);
+const shadow=add(new THREE.CircleGeometry(R*1.3,20),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.5,depthWrite:false}),0,TOP+.003,0);shadow.rotation.x=-Math.PI/2;
+const mark=add(new THREE.RingGeometry(.05,.07,28),new THREE.MeshBasicMaterial({color:0xffd36b,transparent:true,opacity:0,depthWrite:false}),0,TOP+.004,0);mark.rotation.x=-Math.PI/2;
+const TN=20,trailPos=new Float32Array(TN*3),trailG=new THREE.BufferGeometry();
+trailG.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
+const trail=new THREE.Line(trailG,new THREE.LineBasicMaterial({color:0xffc070,transparent:true,opacity:.5}));trail.frustumCulled=false;scene.add(trail);
+function trailPush(p,reset){
+ if(reset)for(let i=0;i<TN;i++)trailPos.set([p.x,p.y,p.z],i*3);
+ else{trailPos.copyWithin(0,3);trailPos.set([p.x,p.y,p.z],(TN-1)*3)}
+ trailG.attributes.position.needsUpdate=true;
+}
+
+// ---- robot arms ----
+// Racket path in body space, relative to the right shoulder (x: right, y: up, -z: toward the net).
+// Ready → wind-up beside the body when the ball comes → contact in front → finish at the forehead.
+// The racket's long axis turns like a clock hand: 3 o'clock at contact, 12 o'clock at the finish.
+const SW=.3,S0=.275; // swing length (s); progress where the racket reaches the contact point
+const ss=x=>x*x*(3-2*x);
+const KP={R:new V(.3,-.22,-.36),B:new V(.42,-.48,.24),C:new V(.42,-.12,-.3),F:new V(-.2,.28,-.36)};
+const KA={R:new V(.9,.2,-.25).normalize(),B:new V(.7,-.3,.5).normalize(),C:new V(.95,.32,-.1).normalize(),F:new V(.05,1,-.3).normalize()};
+const SHX=.15,L1=.3,L2=.28,LR=.17,POLE=new V(.6,-1,.3).normalize(),yA=new V(0,1,0),zA=new V(0,0,1),FWD=new V(0,0,-1);
+// Kinetic chain: wind-up moves racket → arm → shoulder → waist; the forward swing unwinds waist → shoulder → arm → racket.
+const WB=-.3,WF=.3,SB=-.25,SF=.2; // waist / shoulder twist (rad): wound back, finish
+const seg=(x,d,l=.55)=>ss(clamp((x-d)/l,0,1));
+const rotY=(v,a)=>v.applyAxisAngle(yA,a);
+// Industrial-style table-tennis arm (after real research rigs): white links, dark motor housings,
+// paddle on a printed extension, accent colour per player.
+function robot(tint,glow,face,flip){
+ const white=new THREE.MeshStandardMaterial({color:0xeef1f4,roughness:.42,metalness:.15});
+ const dark=new THREE.MeshStandardMaterial({color:0x2c3038,roughness:.55,metalness:.35});
+ const acc=new THREE.MeshStandardMaterial({color:tint,roughness:.4,metalness:.2,emissive:glow,emissiveIntensity:.4});
+  const M=(g,m,p)=>{const o=new THREE.Mesh(g,m);p.add(o);return o};
+ const Z=g=>{g.rotateX(Math.PI/2);return g}; // geometry along +z (for bones)
+ const body=new THREE.Group();body.rotation.y=flip?Math.PI:0;scene.add(body);
+ M(new THREE.CylinderGeometry(.17,.21,.05,28),white,body).position.y=.025;
+ const ring=M(new THREE.TorusGeometry(.19,.008,6,32),acc,body);ring.position.y=.05;ring.rotation.x=Math.PI/2;
+ M(new THREE.CylinderGeometry(.065,.075,.45,18),white,body).position.y=.25;
+ const waist=new THREE.Group();waist.position.y=.48;body.add(waist);     // waist (twist) joint
+ M(new THREE.CylinderGeometry(.092,.092,.06,28),dark,waist);
+ M(new THREE.BoxGeometry(.035,.03,.04),acc,waist).position.set(0,0,-.1);
+ const inner=M(new THREE.CylinderGeometry(.055,.06,1,20),white,waist);
+ const stripe=M(new THREE.BoxGeometry(.018,1,.01),acc,waist);
+ const shG=new THREE.Group();body.add(shG);                              // shoulder motor
+ const drum=M(new THREE.CylinderGeometry(.062,.062,.2,24),dark,shG);drum.rotation.z=Math.PI/2;drum.position.x=SHX-.07;
+ const cap=M(new THREE.CylinderGeometry(.064,.064,.02,24),acc,shG);cap.rotation.z=Math.PI/2;cap.position.x=SHX+.035;
+ const up=M(Z(new THREE.CylinderGeometry(.04,.052,1,20)),white,body);   // upper arm
+ const jE=M(new THREE.CylinderGeometry(.047,.047,.11,22),dark,body);     // elbow motor (axis set each frame)
+ const fo=M(Z(new THREE.CylinderGeometry(.03,.04,1,18)),white,body);    // forearm
+ const jW=M(new THREE.CylinderGeometry(.032,.032,.07,18),dark,body);     // wrist motor, along the forearm
+ const rk=new THREE.Group();body.add(rk);
+ M(new THREE.CylinderGeometry(.036,.036,.012,20),acc,rk).rotation.z=Math.PI/2; // tool flange
+ const ext=M(new THREE.CylinderGeometry(.012,.014,.09,12),dark,rk);ext.rotation.z=Math.PI/2;ext.position.x=.045; // printed extension
+ const blade=M(new THREE.CylinderGeometry(.08,.08,.014,32),mat(face,{roughness:.6}),rk);blade.rotation.x=Math.PI/2;blade.position.x=.17;
+ M(new THREE.TorusGeometry(.08,.004,6,32),mat(0xd9b07a),rk).position.x=.17;
+ return{body,waist,inner,stripe,shG,jE,jW,up,fo,rk,s:0,u:0,wind:0,curve:null,st:{w:0,sh:0,ax:new V(),p:new V(),el:new V()},serveQ:false,armed:false};
+}
+const tA=new V(),tB=new V(),tP=new V(),pS=new V(),pB=new V(),pW=new V(),pE=new V(),pAx=new V(),pN=new V(),pY=new V(),pole=new V(),fwd=new V(),mtx=new THREE.Matrix4();
+function ik(S,Wp,E,P){ // two-link arm: elbow for shoulder S, wrist Wp, pole P
+ tA.subVectors(Wp,S);let d=tA.length();tA.divideScalar(d||1);
+ const dd=clamp(d,Math.abs(L1-L2)+.01,L1+L2-.005);if(dd!==d){Wp.copy(S).addScaledVector(tA,dd);d=dd}
+ const a=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-a*a));
+ tP.copy(P).addScaledVector(tA,-P.dot(tA)).normalize();
+ E.copy(S).addScaledVector(tA,a).addScaledVector(tP,h);
+}
+// wind-up pose for amount w: racket first, then arm, shoulder, waist
+// Elbow direction (forehand drive): hangs down beside the body, a little behind, while winding up with a
+// fairly straight arm; stays down and close at contact with the forearm swinging up around it;
+// rises in front of the chest at the finish with the arm bent to about 90° and the racket at the forehead.
+const KE={R:new V(.3,-1,.35).normalize(),B:new V(.25,-1,.45).normalize(),C:new V(.3,-1,.05).normalize(),F:new V(.15,-.55,-1).normalize()};
+function windPose(w,o){
+ const r=seg(w,0),a=seg(w,.15),s=seg(w,.3),k=seg(w,.45);
+ o.ax.copy(KA.R).lerp(KA.B,r).normalize();o.p.copy(KP.R).lerp(KP.B,a);o.el.copy(KE.R).lerp(KE.B,a).normalize();o.sh=SB*s;o.w=WB*k;return o;
+}
+const tmpSt={w:0,sh:0,ax:new V(),p:new V(),el:new V()};
+function startSwing(a){
+ a.trk=null;
+ windPose(a.wind,a.st);
+ a.curve=new THREE.CatmullRomCurve3([a.st.p.clone(),KP.C.clone(),KP.F.clone()]);
+ a.s=.001;a.wind=0;
+}
+// forward swing x∈[0,1]: waist leads, then shoulder, arm, racket (arm reaches contact at x=.5)
+function swingPose(a,x,o){
+ const tw=seg(x,0,.6),ts=seg(x,.1,.6),ta=seg(x,.2,.6),tr=seg(x,.3,.6);
+ o.w=a.st.w+(WF-a.st.w)*tw;o.sh=a.st.sh+(SF-a.st.sh)*ts;a.curve.getPoint(ta,o.p);a.u=ta;
+ if(ta<.5)o.el.copy(a.st.el).lerp(KE.C,ta*2);else o.el.copy(KE.C).lerp(KE.F,ta*2-1);o.el.normalize();
+ if(tr<.5)o.ax.copy(a.st.ax).lerp(KA.C,tr*2);else o.ax.copy(KA.C).lerp(KA.F,tr*2-1);o.ax.normalize();
+ return o;
+}
+// shoulder→racket offset at contact (full wind-up), so the racket meets the ball where the game expects
+const CONTACT=(()=>{const w=WB+(WF-WB)*seg(.5,0,.6),s=SB+(SF-SB)*seg(.5,.1,.6);return rotY(KP.C.clone().add(new V(SHX,0,0)),w+s)})();
+// the robot's base must stay behind the end line: nearest contact point to the net (|z|)
+const LIM=HL+.25+CONTACT.z;
+function pose(a,o){
+ if(a.s>0&&a.s<.55)return swingPose(a,a.s/.55,o);
+ if(a.s>=.55){ // recover from the finish to the ready pose
+  const k=ss((a.s-.55)/.45);a.u=1;
+  o.w=WF*(1-k);o.sh=SF*(1-k);o.p.copy(KP.F).lerp(KP.R,k);o.ax.copy(KA.F).lerp(KA.R,k).normalize();o.el.copy(KE.F).lerp(KE.R,k).normalize();return o;
+ }
+ a.u=0;return windPose(a.wind,o);
+}
+function bone(m,a,b){tB.subVectors(b,a);const l=tB.length()||1e-3;m.position.copy(a).add(b).multiplyScalar(.5);m.scale.set(1,1,l);m.quaternion.setFromUnitVectors(zA,tB.divideScalar(l))}
+// place the robot so its racket passes (x,y,z) at contact, then pose every joint
+function placeArm(a,x,y,z){
+ const hs=y-CONTACT.y;
+ tB.set(CONTACT.x,0,CONTACT.z).applyAxisAngle(yA,a.body.rotation.y);
+ a.body.position.set(x-tB.x,0,z-tB.z);
+ const o=pose(a,tmpSt),tw=o.w+o.sh;
+ // shoulder pivot sits at the end of the shoulder motor, beside the column
+ pS.set(SHX,0,0);rotY(pS,tw);pS.y=hs;
+ pB.copy(o.p);rotY(pB,tw).add(pS);
+ pAx.copy(o.ax);rotY(pAx,tw);
+ pole.copy(o.el);rotY(pole,tw); // elbow direction for this moment of the strokefwd.copy(FWD);rotY(fwd,tw*.5);
+ // natural wrist: the racket half follows the forearm line
+ pW.copy(pB).addScaledVector(pAx,-LR);ik(pS,pW,pE,pole);
+ tA.subVectors(pW,pE).normalize();pAx.lerp(tA,.4).normalize();
+ pW.copy(pB).addScaledVector(pAx,-LR);ik(pS,pW,pE,pole);
+ // face toward the net, slightly closed (topspin)
+ pN.copy(fwd).addScaledVector(pAx,-fwd.dot(pAx));pN.y-=.35;pN.addScaledVector(pAx,-pN.dot(pAx)).normalize();
+ pY.crossVectors(pN,pAx);mtx.makeBasis(pAx,pY,pN);a.rk.quaternion.setFromRotationMatrix(mtx);a.rk.position.copy(pW);
+ bone(a.up,pS,pE);bone(a.fo,pE,pW);a.jE.position.copy(pE);a.jW.position.copy(pW);
+ tA.subVectors(pE,pS);tB.subVectors(pW,pE);tP.crossVectors(tA,tB);if(tP.lengthSq()<1e-8)tP.set(1,0,0);
+ a.jE.quaternion.setFromUnitVectors(yA,tP.normalize());a.jW.quaternion.setFromUnitVectors(yA,tB.normalize());
+ const ph=Math.max(.01,hs-.48);
+ a.waist.rotation.y=o.w;a.inner.scale.y=ph;a.inner.position.y=ph/2;a.stripe.scale.y=ph*.9;a.stripe.position.set(0,ph/2,-.058);
+ a.shG.position.set(0,hs,0);a.shG.rotation.y=tw;
+}
+// racket centre in world space for swing progress s (same maths as placeArm, no mesh updates)
+const tmpSt2={w:0,sh:0,ax:new V(),p:new V(),el:new V()},bw=new V();
+function bladeAt(a,x,y,z,s,out){
+ const ks=a.s,ku=a.u;a.s=s;const o=pose(a,tmpSt2);a.s=ks;const u=a.u;a.u=ku;
+ out.copy(o.p);out.x+=SHX;rotY(out,o.w+o.sh);out.x-=CONTACT.x;out.z-=CONTACT.z;rotY(out,a.body.rotation.y);
+ out.x+=x;out.z+=z;out.y=y-CONTACT.y+o.p.y;return u;
+}
+// where the ball will be after t seconds of game time (same physics as the game)
+const pq=new V(),vq=new V(),wq=new V();
+function ballAt(t,out){
+ out.copy(ball.p);vq.copy(ball.v);wq.copy(ball.w);const dt=1/240;
+ for(let i=Math.round(t*240);i>0;i--){accel(vq,wq,dt);out.addScaledVector(vq,dt);if(tableHit(out,vq)){out.y=TOP+R;kick(vq,wq)}}
+ return out;
+}
+// while the racket swings toward the contact point, slide the robot so the racket meets the ball there
+const REACH=1;
+function track(a,c){
+ if(!(a.s>0&&a.sp<S0))return; // keep aiming through the frame that reaches the contact point
+ if(!a.trk)a.trk={x:c.x,y:c.y,z:c.z,sh:new V()};
+ ballAt((S0-a.sp)*SW*D.ts,pq); // ball state is still at the start of this frame
+ const t=a.trk;t.sh.set(pq.x-t.x,pq.y-t.y,pq.z-t.z);
+ if(t.sh.length()>REACH)t.sh.setLength(REACH);
+ c.x=t.x+t.sh.x;c.y=clamp(t.y+t.sh.y,TOP+.04,TOP+.7);c.z=t.z+t.sh.z;
+}
+function tickArm(a,rdt,windTo){
+ a.sp=a.s;
+ if(a.s>0){a.s+=rdt/SW;if(a.s>=1)a.s=0}
+ else a.wind=clamp(a.wind+(windTo?1:-1)*rdt*3,0,1);
+}
+const arm=robot(0x8fe6ff,0x135a78,0xe8364a,false),armC=robot(0xd2b4ff,0x3c2478,0x2a4bd8,true);
+
+/* ---------- state ---------- */
+const ball={p:new V(0,1,0),v:new V(),w:new V()};
+const pad={x:0,y:TOP+.15,z:HL+.3,tx:0,tz:HL+.3};
+const cpu={x:0,y:TOP+.15,z:-HL-.3,tx:0,tz:-HL-.3,hz:-HL,wait:0};
+const S={you:0,cpu:0,state:'menu',hitter:null,bounces:0,net:false,diff:'normal',power:0,t:0};
+let D=DIFF.normal,timer=null;
+
+/* ---------- sound ---------- */
+let ac=null;
+function snd(f,d=.07,vol=.3,type='triangle'){
+ if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.6,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+
+/* ---------- camera ---------- */
+function resize(){
+ const w=innerWidth,h=innerHeight,a=w/h;renderer.setSize(w,h,false);cam.aspect=a;
+ if(a<1){cam.position.set(0,2.25,3.25);cam.fov=clamp(2*Math.atan(Math.tan(27*Math.PI/180)/a)*180/Math.PI,50,84);cam.lookAt(0,.55,-.25)}
+ else{cam.position.set(0,1.55,2.85);cam.fov=a<1.4?56:48;cam.lookAt(0,.7,-.5)}
+ cam.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+
+/* ---------- input: tap = swing ---------- */
+const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{
+ if(S.state==='serve'&&S.server==='you'){playerServe();return}
+ if(S.state==='rally'&&arm.s<=0){startSwing(arm);snd(240,.05,.06,'sine')}
+});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(S.state==='serve'&&S.server==='you')playerServe();else if(S.state==='rally'&&arm.s<=0)startSwing(arm)}});
+
+/* ---------- physics: gravity + Magnus force from topspin ---------- */
+// real-ball physics: spin w in rad/s; Magnus ≈ ½ρAC_L v² (C_L≈.3), drag ≈ ½ρAC_D v² (C_D≈.45), m=2.7g, r=20mm
+const KM=.0017,KD=.125,tmp=new V(),axis=new V();
+function accel(v,w,dt){v.y-=G*dt;v.multiplyScalar(1-KD*v.length()*dt);if(w.x||w.z){tmp.crossVectors(w,v).multiplyScalar(KM*dt);v.add(tmp)}}
+// topspin bounce: lower, faster kick forward; some spin is lost on the table
+function kick(v,w){const s=w.length();v.y*=-.88*(1-.0002*s);const k=1.005*(1+.00018*s);v.x*=k;v.z*=k;w.multiplyScalar(.55)}
+function tableHit(p,v){return v.y<0&&p.y-R<TOP&&p.y-R>TOP-.06&&Math.abs(p.x)<W/2&&Math.abs(p.z)<HL}
+function fly(p0,v0,w){
+ const p=p0.clone(),v=v0.clone(),dt=1/240;let yn=99;
+ for(let i=0;i<1200;i++){const pz=p.z;accel(v,w,dt);p.addScaledVector(v,dt);
+  if(yn===99&&(pz>0)!==(p.z>0))yn=p.y;
+  if(v.y<0&&p.y<=TOP+R)break}
+ return{x:p.x,z:p.z,yn};
+}
+// land on (tx,tz) with flight time T and topspin s
+function shoot(p,tx,tz,T,s){
+ let ax=tx,az=tz,r;const v=new V(),w=new V();
+ for(let i=0;i<14;i++){
+  const dx=ax-p.x,dz=az-p.z,d=Math.hypot(dx,dz)||1,ge=G+KM*s*d/T;
+  v.set(dx/T,(TOP+R-p.y+.5*ge*T*T)/T,dz/T);
+  w.set(dz,0,-dx).multiplyScalar(s/d);
+  r=fly(p,v,w);
+  const ex=tx-r.x,ez=tz-r.z;if(ex*ex+ez*ez<1e-4)break;
+  ax+=ex;az+=ez;
+ }
+ return{v:v.clone(),w:w.clone(),yn:r.yn};
+}
+// fastest topspin shot to (tx,tz) that still passes `clear` metres over the net
+function solve(p,tx,tz,clear,s,minT=.4){
+ const want=TOP+NET+R+clear;let lo=minT,hi=1.6,best=shoot(p,tx,tz,hi,s);
+ for(let i=0;i<13;i++){const m=(lo+hi)/2,r=shoot(p,tx,tz,m,s);if(r.yn>=want){best=r;hi=m}else lo=m}
+ return best;
+}
+function sim(p0,v0,w0,stop){
+ const p=p0.clone(),v=v0.clone(),w=w0.clone(),dt=1/240;let b=0,land=null;
+ for(let i=0;i<1500;i++){
+  accel(v,w,dt);p.addScaledVector(v,dt);
+  if(tableHit(p,v)){p.y=TOP+R;kick(v,w);b++;if(!land)land=p.clone()}
+  if(b&&stop(p,v))break;
+  if(p.y<TOP-.12)break;
+ }
+ return{land,hit:p};
+}
+const cpuStop=(p,v)=>p.z<0&&(p.z<-HL-.05||(v.y<0&&p.y<TOP+.22));
+const meStop=(p,v)=>p.z>0&&(p.z>HL-.05||(v.y<0&&p.y<TOP+.25));
+function step(dt){
+ const p=ball.p,v=ball.v,pz=p.z;
+ accel(v,ball.w,dt);p.addScaledVector(v,dt);
+ if((pz>0)!==(p.z>0)&&Math.abs(p.x)<W/2+.15&&p.y-R<TOP+NET&&p.y>TOP-.02){
+  p.z=pz>0?R:-R;v.z*=-.12;v.x*=.3;v.y=Math.min(v.y,0)*.3;ball.w.multiplyScalar(.2);S.net=true;{const t=performance.now();if(!(t-(S.netT||0)<150))snd(150,.07,.07,'sine');S.netT=t}
+ }
+ if(tableHit(p,v)){p.y=TOP+R;kick(v,ball.w);snd(1300,.05,.22);bounce(p.z>0?'you':'cpu')}
+ if(p.y<R){p.y=R;v.y*=-.55;v.x*=.8;v.z*=.8}
+}
+
+/* ---------- rules ---------- */
+const other=w=>w==='you'?'cpu':'you';
+function hit(by,sol,power=0){
+ ball.v.copy(sol.v);ball.w.copy(sol.w);S.hitter=by;S.bounces=0;S.net=false;S.state='rally';S.power=power;
+ snd(by==='you'?620:520,.06,.35);
+ if(by==='you'){
+  const pr=sim(ball.p,ball.v,ball.w,cpuStop);
+  cpu.tx=clamp(pr.hit.x+rand(-1,1)*D.pos,-1.1,1.1);cpu.tz=clamp(pr.hit.z,-HL-.6,-HL+.3);cpu.hz=pr.hit.z;cpu.wait=D.react;mark.material.opacity=0;
+ }else{
+  const pr=sim(ball.p,ball.v,ball.w,meStop);
+  pad.tx=clamp(pr.hit.x,-1.1,1.1);pad.tz=clamp(pr.hit.z+.02,HL-.3,HL+.9);
+  if(pr.land&&pr.land.z>0){mark.position.set(pr.land.x,TOP+.004,pr.land.z);mark.material.opacity=S.diff==='hard'?0:.55}
+ }
+ (by==='you'?arm:armC).rk.scale.setScalar(1.12);
+}
+function bounce(side){
+ if(S.state!=='rally')return;
+ if(side===S.hitter)return endPoint(other(S.hitter),S.net?'net':'miss');
+ if(S.bounces===0){S.bounces=1;return}
+ endPoint(S.hitter,'two');
+}
+function endPoint(w,why){
+ S.state='dead';S[w]++;mark.material.opacity=0;
+ const mine=w==='you';
+ const T={net:mine?'CPUのネット':'ネット…',miss:mine?'CPUのミス':'ミス…',out:mine?'CPUのアウト':'アウト…',two:mine?'ナイスショット！':'とれなかった…'};
+ flash(T[why],mine?'#ffd36b':'#9fb8ff');
+ snd(mine?880:260,.25,.25,'sine');
+ score();
+ const a=S.you,b=S.cpu;
+ clearTimeout(timer);
+ timer=setTimeout(()=>{if((a>=11||b>=11)&&Math.abs(a-b)>=2)gameOver();else startPoint()},1500);
+}
+function flash(t,c){const m=$('#msg');m.textContent=t;m.style.color=c||'#fff';m.classList.add('on');clearTimeout(flash.t);flash.t=setTimeout(()=>m.classList.remove('on'),1000)}
+function score(){$('#sy').textContent=S.you;$('#sc').textContent=S.cpu}
+function startPoint(){
+ const n=S.you+S.cpu;
+ S.server=(n>=20?n%2:Math.floor(n/2)%2)===0?'you':'cpu';
+ S.state='serve';S.hitter=null;ball.v.set(0,0,0);ball.w.set(0,0,0);arm.serveQ=armC.serveQ=false;
+ $('#srv').textContent='サーブ：'+(S.server==='you'?'あなた':'CPU');
+ if(S.server==='you')hint('タップでサーブ');
+ else{hint('');clearTimeout(timer);timer=setTimeout(cpuServe,1000)}
+}
+function hint(t){$('#hint').hidden=!t;$('#hintT').textContent=t}
+function cpuServe(){if(S.state==='serve'&&!armC.serveQ){startSwing(armC);armC.serveQ=true}}
+function playerServe(){if(arm.serveQ||arm.s>0)return;hint('');startSwing(arm);arm.serveQ=true}
+function playerHit(u,b){
+ const p=ball.p,d=b.distanceTo(p),sh=arm.trk?arm.trk.sh:new V();
+ // how far the robot had to lunge = how far off the tap timing was
+ let q=clamp(1-sh.length()/REACH,0,1)*clamp(1.2-d/D.hr,0,1);
+ const dir=clamp(sh.z/.3,-1,1);
+ let tx=clamp(rand(-.25,.25)+dir*.3+(p.x-b.x)*1.2,-.86,.86),tz=-(.5+.72*q),clr=.05+.22*(1-q),spin=400+500*q;
+ if(p.y>TOP+.3&&q>.6){clr=.02;tz=-rand(.85,1.2);spin=250}
+ if(q<.3&&Math.random()<.45){if(Math.random()<.5)tz-=rand(.3,.5);else tx=Math.sign(tx||1)*rand(.85,1.05)}
+ tx+=rand(-.04,.04);
+ hit('you',solve(p,tx,tz,clr,spin,clr<.03?.17:.22+.2*(1-q)),q);
+}
+function cpuReturn(swung){
+ if(!swung){startSwing(armC);armC.s=armC.sp=S0}
+ let e=D.err+(S.power>.75?.12:0);
+ let tx=rand(-D.w,D.w),tz=rand(D.z[0],D.z[1]),clr=rand(D.c[0],D.c[1]),spin=rand(D.spin[0],D.spin[1]);
+ if(Math.abs(tx)<.25&&Math.random()<.5)tx=Math.sign(pad.x||1)*-rand(.3,D.w);
+ if(Math.random()<e){
+  const k=Math.random();
+  if(k<.35)tz=HL+rand(.15,.45);else if(k<.65)tx=Math.sign(tx||1)*rand(.85,1.05);
+  else{const T=.6,vz=(tz-ball.p.z)/T,tn=-ball.p.z/vz;hit('cpu',{v:new V((tx-ball.p.x)/T,(TOP+NET*.4-ball.p.y+.5*G*tn*tn)/tn,vz),w:new V()});return}
+ }
+ hit('cpu',solve(ball.p,tx,tz,clr,spin,rand(D.t[0],D.t[1])));
+}
+function gameOver(){
+ S.state='over';const w=S.you>S.cpu;
+ $('#ovT').textContent=w?'あなたの勝ち！':'CPUの勝ち';$('#ovS').textContent=S.you+' - '+S.cpu;
+ ui('over');snd(w?660:220,.5,.25,'sine');
+}
+function ui(m){
+ $('#menu').hidden=m!=='menu';$('#over').hidden=m!=='over';
+ const g=m==='game';$('#hud').hidden=!g;$('#quit').hidden=!g;if(!g)hint('');
+}
+function newGame(){
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ D=DIFF[S.diff];S.you=S.cpu=0;score();ui('game');clearTimeout(timer);startPoint();
+}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
+ S.diff=b.dataset.d;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('#start').addEventListener('click',newGame);
+$('#again').addEventListener('click',newGame);
+$('#toMenu').addEventListener('click',()=>{S.state='menu';ui('menu')});
+$('#quit').addEventListener('click',()=>{clearTimeout(timer);S.state='menu';ui('menu')});
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+ requestAnimationFrame(frame);
+ const rdt=Math.min(.05,(now-last)/1000);last=now;
+ const dt=rdt*(S.state==='menu'?.6:D.ts);
+ const p=ball.p,v=ball.v;
+
+ // player arm (auto position, tap = swing)
+ if(S.state==='serve'&&S.server==='you'){pad.tx=0;pad.tz=HL+.25}
+ else if(!(S.state==='rally'&&S.hitter==='cpu')&&S.state!=='dead'){pad.tx*=.98;pad.tz+=(HL+.35-pad.tz)*.05}
+ tickArm(arm,rdt,(S.state==='rally'&&S.hitter==='cpu')||(S.state==='serve'&&S.server==='you'));
+ const trkMe=S.state==='rally'&&S.hitter==='cpu'&&arm.s>0&&arm.sp<S0;
+ if(trkMe)track(arm,pad);
+ else if(!(S.state==='rally'&&arm.s>0&&arm.s<.55)){
+ {const mv=3.6*dt,dx=pad.tx-pad.x,dz=pad.tz-pad.z;pad.x+=Math.sign(dx)*Math.min(Math.abs(dx),mv);pad.z+=Math.sign(dz)*Math.min(Math.abs(dz),mv)}
+ const wantY=(S.state==='rally'&&S.hitter==='cpu'&&p.z>-.3)?clamp(p.y,TOP+.04,TOP+.6):TOP+.15;
+ pad.y+=(wantY-pad.y)*Math.min(1,rdt*12);
+ }
+ if(arm.serveQ&&arm.s>=S0){arm.serveQ=false;if(S.state==='serve'){bladeAt(arm,pad.x,pad.y,pad.z,arm.s,ball.p);ball.p.z-=.03;hit('you',solve(ball.p,rand(-.45,.45),-rand(.75,1.1),.14,350,.5),.2)}}
+
+ // cpu arm (auto position + auto swing timed to the ball)
+ if(armC.s>0&&armC.s<.55&&S.state==='rally'){}
+ else if(S.state==='rally'&&S.hitter==='you'){
+  if(cpu.wait>0)cpu.wait-=dt;
+  else{const d=cpu.tx-cpu.x;cpu.x+=Math.sign(d)*Math.min(Math.abs(d),D.spd*dt)}
+  cpu.z+=(cpu.tz-cpu.z)*Math.min(1,dt*6);
+  const wy=p.z<0?clamp(p.y,TOP+.04,TOP+.6):TOP+.15;cpu.y+=(wy-cpu.y)*Math.min(1,dt*10);
+ }else if(S.state!=='serve'||S.server!=='cpu'){
+  cpu.x+=(0-cpu.x)*Math.min(1,dt*2);cpu.z+=(-HL-.3-cpu.z)*Math.min(1,dt*3);cpu.y+=(TOP+.15-cpu.y)*Math.min(1,dt*4);
+ }
+ tickArm(armC,rdt,(S.state==='rally'&&S.hitter==='you'&&cpu.wait<=0)||(S.state==='serve'&&S.server==='cpu'));
+ if(S.state==='rally'&&S.hitter==='you'&&armC.s>0&&armC.sp<S0)track(armC,cpu);
+ if(pad.z<LIM)pad.z=LIM;if(cpu.z>-LIM)cpu.z=-LIM; // never step inside the table
+ if(S.state==='rally'&&S.hitter==='you'&&armC.s<=0&&S.bounces===1&&v.z<0&&(p.z-cpu.hz)/(-v.z)/D.ts<S0*SW+.01){startSwing(armC);armC.sp=0}
+ if(armC.serveQ&&armC.s>=S0){armC.serveQ=false;if(S.state==='serve'){bladeAt(armC,cpu.x,cpu.y,cpu.z,armC.s,ball.p);ball.p.z+=.03;hit('cpu',solve(ball.p,rand(-.55,.55),rand(.7,1.15),rand(D.c[0],D.c[1])+.05,350,D.t[1]+.1))}}
+
+ if(S.state==='serve'){
+  const bob=TOP+.2+Math.abs(Math.sin(now/300))*.08;
+  if(S.server==='you')p.set(pad.x,bob,pad.z-.06);else p.set(cpu.x,bob,cpu.z+.06);
+  trailPush(p,true);
+ }else if(S.state==='rally'||S.state==='dead'){
+  const n=Math.max(1,Math.ceil(dt*240));for(let i=0;i<n;i++){step(dt/n);if(S.state==='rally')checkHits(i,n)}
+  if(S.state==='rally'&&(p.y<TOP-.12||Math.abs(p.z)>HL+3||Math.abs(p.x)>3)){
+   endPoint(S.bounces?S.hitter:other(S.hitter),S.bounces?'two':(S.net?'net':'out'));
+  }
+  trailPush(p,false);
+ }else if(S.state==='menu'){
+  S.t+=dt;p.set(Math.sin(S.t*.7)*.4,TOP+R+Math.abs(Math.sin(S.t*3))*.35,Math.cos(S.t*.5)*.6);trailPush(p,true);
+ }
+
+ // draw
+ ballM.position.copy(p);
+ if(ball.w.lengthSq()>0){axis.copy(ball.w).normalize();ballM.rotateOnWorldAxis(axis,ball.w.length()*dt*.02)}
+ const over=Math.abs(p.x)<W/2&&Math.abs(p.z)<HL&&p.y>TOP;
+ const sy=over?TOP+.003:.004,hgt=Math.max(0,p.y-sy);
+ shadow.position.set(p.x,sy,p.z);shadow.scale.setScalar(1+hgt*1.5);shadow.material.opacity=clamp(.55-hgt*.5,.12,.55);
+ placeArm(arm,pad.x,pad.y,pad.z);
+ placeArm(armC,cpu.x,cpu.y,cpu.z);
+ {const hot=S.state==='rally'&&S.hitter==='cpu'&&S.bounces===1;ballM.material.emissive.setHex(hot?0xffb000:0x7a3000)}
+ [arm.rk,armC.rk].forEach(m=>m.scale.setScalar(1+(m.scale.x-1)*Math.max(0,1-rdt*10)));
+ if(mark.material.opacity>0&&S.bounces)mark.material.opacity=Math.max(0,mark.material.opacity-rdt*3);
+ renderer.render(scene,cam);
+}
+// swing progress at substep i of n (interpolated between the last frame and this one)
+function subS(a,i,n){const e=a.s>0?a.s:(a.sp>0?1:0);return a.sp>0||a.s>0?a.sp+(e-a.sp)*(i+1)/n:0}
+// distance from the ball to the racket's sweep between two substeps (no tunnelling at low frame rates)
+const bw0=new V(),sd=new V(),sq=new V();
+function segDist(p,a,b){sd.subVectors(b,a);const l=sd.lengthSq();const t=l?clamp(sq.subVectors(p,a).dot(sd)/l,0,1):0;return sq.copy(a).addScaledVector(sd,t).distanceTo(p)}
+// the ball is hit only where the racket actually is
+function checkHits(i,n){
+ const p=ball.p,v=ball.v;
+ if(S.hitter==='cpu'&&S.bounces===1){
+  const sp=subS(arm,i,n);
+  if(sp>0&&sp<.55){const u=bladeAt(arm,pad.x,pad.y,pad.z,sp,bw);bladeAt(arm,pad.x,pad.y,pad.z,i?subS(arm,i-1,n):arm.sp||sp,bw0);if(segDist(p,bw0,bw)<D.hr)playerHit(u,bw)}
+ }else if(S.hitter==='you'&&S.bounces===1){
+  const sp=subS(armC,i,n);
+  if(sp>0&&sp<.55&&bladeAt(armC,cpu.x,cpu.y,cpu.z,sp,bw)>=0&&bladeAt(armC,cpu.x,cpu.y,cpu.z,i?subS(armC,i-1,n):armC.sp||sp,bw0)>=0&&segDist(p,bw0,bw)<.17)cpuReturn(true);
+  else if(cpuStop(p,v)&&Math.abs(cpu.x-p.x)<D.reach){cpu.x=p.x;cpu.y=p.y;cpu.z=p.z;cpuReturn(false)}
+ }
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
