@@ -27,7 +27,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <body>
 <style>
 #stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px 0;pointer-events:none}
+#hud{position:fixed;top:0;left:env(safe-area-inset-left);right:env(safe-area-inset-right);display:flex;justify-content:center;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px 0;pointer-events:none}
 .sc{display:flex;align-items:center;gap:8px;background:var(--panel);padding:6px 14px;border-radius:14px;font-weight:800}
 .sc span{font-size:13px;opacity:.8}.sc b{font-size:30px;line-height:1;min-width:1.2em;text-align:center}
 #sy{color:#ff7a8a}#sc{color:#8fb6ff}
@@ -46,7 +46,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <button id="quit" hidden>メニュー</button>
 
 <style>
-.ov{position:fixed;inset:0;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(180deg,rgba(13,21,48,.35),rgba(13,21,48,.92) 70%);overflow:auto;touch-action:auto}
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px);background:linear-gradient(180deg,rgba(13,21,48,.35),rgba(13,21,48,.92) 70%);overflow:auto;touch-action:auto}
 .card{width:min(440px,100%);text-align:center}
 .ov h1{margin:0;font-size:clamp(30px,9vw,60px);font-weight:800;line-height:1.05;color:#fff;text-shadow:0 4px 0 var(--red)}
 .ov h1 i{font-style:normal;color:var(--acc)}
@@ -65,7 +65,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #menu .card{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;align-items:center}
 #menu .card>*{grid-column:1}
 #menu .how{grid-column:2;grid-row:1/span 4;margin:0;font-size:14px}
-.ov h1{font-size:clamp(24px,4.4vw,44px)}
+.ov h1{font-size:clamp(22px,3.9vw,40px)}
 .sub{margin:6px 0 14px}
 #over .big{margin:2px 0 12px;font-size:44px}
 }
@@ -81,7 +81,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <li><b>1</b><span>ロボットはボールの来る位置へ自動で動きます</span></li>
 <li><b>2</b><span>操作は画面タップのみ。タップするとロボットがラケットを振り始めます</span></li>
 <li><b>3</b><span>スイングのタイミングが合うほど速い球に。遅れると右、早いと左にそれます</span></li>
-<li><b>4</b><span>サーブもタップ。11点先取で、10対10からは2点差で勝ち。横持ちがおすすめです</span></li>
+<li><b>4</b><span>サーブもタップ。11点先取で、10対10からは2点差で勝ち。スマホならホーム画面に追加すると横持ちでも遊べます</span></li>
 </ol>
 </div></section>
 <section id="over" class="ov" hidden><div class="card">
