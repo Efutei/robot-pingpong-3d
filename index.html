@@ -376,7 +376,12 @@ function step(dt){
  if((pz>0)!==(p.z>0)&&Math.abs(p.x)<W/2+.15&&p.y-R<TOP+NET&&p.y>TOP-.02){
   p.z=pz>0?R:-R;v.z*=-.12;v.x*=.3;v.y=Math.min(v.y,0)*.3;ball.w.multiplyScalar(.2);S.net=true;{const t=performance.now();if(!(t-(S.netT||0)<150))snd(150,.07,.07,'sine');S.netT=t}
  }
- if(tableHit(p,v)){p.y=TOP+R;kick(v,ball.w);snd(1300,.05,.22);bounce(p.z>0?'you':'cpu')}
+ if(tableHit(p,v)){
+  const hitV=-v.y;p.y=TOP+R;kick(v,ball.w);
+  if(v.y<.3)v.y=0; // tiny hops die out instead of buzzing
+  // bounce click: as loud as the impact, never more than one per 60 ms
+  const t=performance.now();if(hitV>.6&&!(t-(S.bT||0)<60)){snd(1300,.05,.22*clamp(hitV/3.5,.15,1));S.bT=t}
+  bounce(p.z>0?'you':'cpu')}
  if(p.y<R){p.y=R;v.y*=-.55;v.x*=.8;v.z*=.8}
 }
 
