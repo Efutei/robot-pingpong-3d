@@ -78,14 +78,16 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .ov h1{white-space:nowrap}
 .xshare{display:flex;align-items:center;justify-content:center;height:50px;margin:0 0 14px;border-radius:16px;background:#000;color:#fff;font-weight:800;font-size:18px;text-decoration:none;border:1px solid rgba(255,255,255,.35)}
 .xshare:active{transform:translateY(2px)}
-.priv{display:block;margin:12px auto 0;background:none;font-size:13px;opacity:.75;text-decoration:underline;min-height:44px;padding:0 8px}
+#menu .card{position:relative}
+/* the link hangs below the card so the title screen keeps its centred position */
+.priv{position:absolute;top:100%;left:0;right:0;display:block;margin:8px auto 0;background:none;font-size:13px;opacity:.75;text-decoration:underline;min-height:44px;padding:0 8px}
 #privacy{background:rgba(9,14,34,.97)}#privacy .card{text-align:start;background:#16224a;padding:20px;border-radius:18px;font-size:14px;line-height:1.6}
 #privacy h2{margin:0 0 8px;font-size:20px}#privacy ul{margin:6px 0;padding-inline-start:1.2em}#privacy a{color:#9fd3ff}
 @media (orientation:landscape) and (max-height:600px){
 #menu .card{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;align-items:center}
 #menu .card>*{grid-column:1}
 #menu .how{grid-column:2;grid-row:1/span 4;margin:0;font-size:14px}
-#menu .priv{grid-column:2;grid-row:5;margin-top:4px}
+#menu .priv{left:calc(50% + 12px);margin-top:4px}
 .ov h1{font-size:clamp(22px,3.9vw,40px)}
 .sub{margin:6px 0 14px}
 #over .big{margin:2px 0 12px;font-size:44px}
@@ -488,10 +490,10 @@ function cpuReturn(swung){
 }
 // analytics: sends only where Google Analytics is loaded (the GitHub Pages build); a no-op elsewhere
 const LAUNCH=(()=>{try{return (navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)?'home_screen':'browser'}catch(e){return 'browser'}})();
-function track(name,params){try{if(typeof window.gtag==='function')window.gtag('event',name,Object.assign({game_name:'robot-pingpong-3d',launch_mode:LAUNCH},params))}catch(e){}}
+function logEvent(name,params){try{if(typeof window.gtag==='function')window.gtag('event',name,Object.assign({game_name:'robot-pingpong-3d',launch_mode:LAUNCH},params))}catch(e){}}
 function gameOver(){
  S.state='over';const w=S.you>S.cpu;
- track('game_end',{difficulty:S.diff,result:w?'win':'lose',score_you:S.you,score_cpu:S.cpu,final_score:S.you+'-'+S.cpu});
+ logEvent('game_end',{difficulty:S.diff,result:w?'win':'lose',score_you:S.you,score_cpu:S.cpu,final_score:S.you+'-'+S.cpu});
  $('#ovT').textContent=w?'あなたの勝ち！':'CPUの勝ち';$('#ovS').textContent=S.you+' - '+S.cpu;
  // share text for X (opened by a plain link, so it works inside any viewer)
  const lv={easy:'やさしい',normal:'ふつう',hard:'つよい'}[S.diff];
@@ -506,13 +508,13 @@ function ui(m){
 function newGame(){
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
  D=DIFF[S.diff];S.you=S.cpu=0;score();ui('game');clearTimeout(timer);startPoint();
- track('game_start',{difficulty:S.diff});
+ logEvent('game_start',{difficulty:S.diff});
 }
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
  S.diff=b.dataset.d;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
 $('#start').addEventListener('click',newGame);
 if(typeof window.gtag==='function')$('#privBtn').hidden=false; // the notice shows only where analytics runs
-$('#xshare').addEventListener('click',()=>track('share',{method:'x',difficulty:S.diff,result:S.you>S.cpu?'win':'lose'}));
+$('#xshare').addEventListener('click',()=>logEvent('share',{method:'x',difficulty:S.diff,result:S.you>S.cpu?'win':'lose'}));
 $('#privBtn').addEventListener('click',()=>{$('#privacy').hidden=false});
 $('#privClose').addEventListener('click',()=>{$('#privacy').hidden=true});
 $('#again').addEventListener('click',newGame);
