@@ -134,8 +134,8 @@ const V=THREE.Vector3;
 const W=1.525,L=2.74,HL=L/2,TOP=0.76,NET=0.1525,R=0.028,G=9.8;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
 const DIFF={
- easy:{ts:1,spd:1.35,react:.24,reach:.17,hr:.19,err:.2,pos:.1,c:[.15,.28],t:[.38,.46],w:.45,z:[.5,1.0],spin:[450,650]},
- normal:{ts:1,spd:2.36,react:.12,reach:.18,hr:.16,err:.11,pos:.06,c:[.08,.2],t:[.28,.36],w:.58,z:[.5,1.15],spin:[550,800]},
+ easy:{ts:1,spd:1.35,react:.24,reach:.17,hr:.14,err:.11,pos:.1,c:[.15,.28],t:[.38,.46],w:.45,z:[.5,1.0],spin:[450,650]},
+ normal:{ts:1,spd:2.36,react:.12,reach:.18,hr:.14,err:.077,pos:.06,c:[.08,.2],t:[.28,.36],w:.58,z:[.5,1.15],spin:[550,800]},
  hard:{ts:1,spd:3.85,react:.05,reach:.2,hr:.14,err:.05,pos:.025,c:[.03,.13],t:[.22,.29],w:.66,z:[.7,1.22],spin:[650,950]}
 };
 
@@ -431,7 +431,7 @@ function hit(by,sol,power=0){
  }else{
   const pr=sim(ball.p,ball.v,ball.w,meStop);
   pad.tx=clamp(pr.hit.x,-1.1,1.1);pad.tz=clamp(pr.hit.z+.02,HL-.3,HL+.9);
-  if(pr.land&&pr.land.z>0){mark.position.set(pr.land.x,TOP+.004,pr.land.z);mark.material.opacity=S.diff==='hard'?0:.55}
+  if(pr.land&&pr.land.z>0){mark.position.set(pr.land.x,TOP+.004,pr.land.z);mark.material.opacity=S.diff==='easy'?.55:0}
  }
  (by==='you'?arm:armC).rk.scale.setScalar(1.12);
 }
@@ -471,7 +471,6 @@ function playerHit(u,b){
  let q=clamp(1-sh.length()/REACH,0,1)*clamp(1.2-d/D.hr,0,1);
  const dir=clamp(sh.z/.3,-1,1);
  let tx=clamp(rand(-.25,.25)+dir*.3+(p.x-b.x)*1.2,-.86,.86),tz=-(.5+.72*q),clr=.05+.22*(1-q),spin=400+500*q;
- if(p.y>TOP+.3&&q>.6){clr=.02;tz=-rand(.85,1.2);spin=250}
  if(q<.3&&Math.random()<.45){if(Math.random()<.5)tz-=rand(.3,.5);else tx=Math.sign(tx||1)*rand(.85,1.05)}
  tx+=rand(-.04,.04);
  hit('you',solve(p,tx,tz,clr,spin,clr<.03?.17:.22+.2*(1-q)),q);
